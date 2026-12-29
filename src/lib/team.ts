@@ -21,6 +21,13 @@ export function canRemove(actor: Role | null | undefined, target: Role, sameUser
   return true
 }
 
+// Only owners change roles, and never their own. That way the owner making the change always remains, so a team can't end up without one.
+export const ROLES: Role[] = ['recruiter', 'admin', 'owner']
+export function canChangeRole(actor: Role | null | undefined, sameUser: boolean): boolean {
+  return actor === 'owner' && !sameUser
+}
+export const isRole = (raw: string): raw is Role => (ROLES as string[]).includes(raw)
+
 // Anything that isn't "admin" becomes a recruiter, so a bad form value can never invite an owner.
 export function inviteRole(raw: string): Role {
   return raw === 'admin' ? 'admin' : 'recruiter'
