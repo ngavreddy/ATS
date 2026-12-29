@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { canInvite, canManageTeam, canRemove, cleanEmail, inviteRole, invitationState } from '../team'
+import { canChangeRole, canInvite, canManageTeam, canRemove, cleanEmail, inviteRole, invitationState, isRole } from '../team'
 
 describe('team permissions', () => {
   it('only owners and admins manage the team', () => {
@@ -24,6 +24,16 @@ describe('team permissions', () => {
     expect(canRemove('admin', 'recruiter', false)).toBe(true)
     expect(canRemove('admin', 'admin', false)).toBe(false)
     expect(canRemove('admin', 'owner', false)).toBe(false)
+  })
+
+  it('only owners change roles, and never their own', () => {
+    expect(canChangeRole('owner', false)).toBe(true)
+    expect(canChangeRole('owner', true)).toBe(false)
+    expect(canChangeRole('admin', false)).toBe(false)
+    expect(canChangeRole('recruiter', false)).toBe(false)
+    expect(canChangeRole(null, false)).toBe(false)
+    expect(isRole('admin')).toBe(true)
+    expect(isRole('superuser')).toBe(false)
   })
 
   it('nobody removes themselves, and recruiters remove nobody', () => {

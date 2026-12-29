@@ -1,6 +1,6 @@
 import { supabaseServer } from '@/lib/supabase/server'
-import { canManageTeam, canRemove, invitationState, ROLE_LABEL, type Role } from '@/lib/team'
-import { removeMember, revokeInvite } from './actions'
+import { canChangeRole, canManageTeam, canRemove, invitationState, ROLE_LABEL, ROLES, type Role } from '@/lib/team'
+import { changeRole, removeMember, revokeInvite } from './actions'
 import InviteForm from './InviteForm'
 
 export default async function TeamPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
@@ -32,6 +32,13 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
 
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-bad">{error}</p>}
 
+      {!canManage && (
+        <p className="card p-4 text-sm">
+          You&apos;re signed in as <span className="font-medium">{user!.email}</span>{role && ` (${ROLE_LABEL[role]})`}.
+          Only owners and admins can invite people or change access. To use a different account, sign out at the bottom of the left menu.
+        </p>
+      )}
+
       {canManage && <InviteForm canInviteAdmin={role === 'owner'} />}
 
       <section className="card overflow-hidden">
@@ -45,7 +52,17 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
               return (
                 <tr key={p.user_id} className="border-b border-line last:border-0">
                   <td className="p-3">{p.email ?? 'Unknown'}{p.user_id === user!.id && <span className="ml-2 text-muted">(you)</span>}</td>
-                  <td className="p-3">{ROLE_LABEL[p.role]}</td>
+                  <td className="p-3">
+                    {canChangeRole(role, p.user_id === user!.id) ? (
+                      <form key={p.role} action={changeRole} className="flex items-center gap-2">
+                        <input type="hidden" name="user_id" value={p.user_id} />
+                        <select name="role" defaultValue={p.role} aria-label={`Role for ${p.email}`} className="input w-auto">
+                          {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                        </select>
+                        <button className="btn">Save</button>
+                      </form>
+                    ) : ROLE_LABEL[p.role]}
+                  </td>
                   <td className="p-3 text-right">
                     {removable && (
                       <form action={removeMember}>

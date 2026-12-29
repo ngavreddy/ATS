@@ -46,7 +46,7 @@ export default function InviteForm({ canInviteAdmin }: { canInviteAdmin: boolean
               {copied ? 'Copied' : 'Copy'}
             </button>
           </div>
-          <p className="text-muted">The link works once and expires in 14 days. Only share it with the person you invited.</p>
+          <p className="text-muted">The link works once and expires in 14 days. Only share it with the person you invited. Trying it yourself? Open it in a private window, because joining replaces the account signed in here.</p>
         </div>
       )}
     </div>

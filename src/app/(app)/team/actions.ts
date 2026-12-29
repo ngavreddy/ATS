@@ -9,7 +9,7 @@ import { explainDbError } from '@/lib/db-errors'
 import { failTo } from '@/lib/redirect-error'
 import { one, readValues, retry, type FormState } from '@/lib/form-state'
 import {
-  canInvite, canManageTeam, canRemove, cleanEmail, inviteRole, INVITE_DAYS, ROLE_LABEL, type Role,
+  canChangeRole, canInvite, canManageTeam, canRemove, cleanEmail, inviteRole, isRole, INVITE_DAYS, ROLE_LABEL, type Role,
 } from '@/lib/team'
 
 const PATH = '/team'
@@ -109,6 +109,23 @@ export async function removeMember(fd: FormData) {
   if (!canRemove(role, target.role as Role, userId === user.id)) failTo(PATH, 'You cannot remove that person.')
 
   const { error: e } = await supabaseAdmin().from('members').delete()
+    .eq('agency_id', agencyId).eq('user_id', userId)
+  if (e) failTo(PATH, e.message)
+  revalidatePath(PATH)
+}
+
+export async function changeRole(fd: FormData) {
+  const { sb, user, agencyId, role } = await me()
+  const userId = String(fd.get('user_id'))
+  const newRole = String(fd.get('role'))
+  if (!agencyId || !canChangeRole(role, userId === user.id)) failTo(PATH, 'Only an owner can change roles, and not their own.')
+  if (!isRole(newRole)) failTo(PATH, 'Choose a role from the list.')
+
+  const { data: people, error } = await sb.rpc('agency_people')
+  if (error) failTo(PATH, error.message)
+  if (!(people ?? []).some((p: { user_id: string }) => p.user_id === userId)) failTo(PATH, 'That person is not on your team.')
+
+  const { error: e } = await supabaseAdmin().from('members').update({ role: newRole })
     .eq('agency_id', agencyId).eq('user_id', userId)
   if (e) failTo(PATH, e.message)
   revalidatePath(PATH)
