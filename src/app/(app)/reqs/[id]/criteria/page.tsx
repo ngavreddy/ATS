@@ -2,7 +2,8 @@ import Link from 'next/link'
 import { supabaseServer } from '@/lib/supabase/server'
 import { fmt } from '@/lib/dates'
 import type { Criterion } from '@/lib/criteria'
-import { generateCriteria, newVersion, resendCriteriaLink, saveCriteria, startBlank } from './actions'
+import { APPROVAL_LABEL, APPROVAL_METHODS } from '@/lib/criteria'
+import { approveCriteriaAsRecruiter, generateCriteria, newVersion, resendCriteriaLink, saveCriteria, startBlank } from './actions'
 
 const STATUS: Record<string, string> = {
   draft: 'Draft', pending_approval: 'Waiting on hiring manager', changes_requested: 'Changes requested',
@@ -19,6 +20,8 @@ export default async function CriteriaPage({ params, searchParams }: {
   const { data: sets } = await sb.from('req_criteria_sets')
     .select('*, ai_audit_log(output), approver:approved_by_contact_id(name)').eq('req_id', id).order('version', { ascending: false })
   const cur = sets?.[0]
+  const { data: people } = await sb.rpc('agency_people')
+  const approver = cur?.approver?.name ?? people?.find((p: any) => p.user_id === cur?.approved_by_user)?.email ?? 'a recruiter'
   const approved = sets?.find((s: any) => s.status === 'approved')
   const editable = cur && ['draft', 'changes_requested'].includes(cur.status)
   const hm = req.contacts?.name ?? 'the hiring manager'
@@ -30,7 +33,7 @@ export default async function CriteriaPage({ params, searchParams }: {
       <div>
         <Link href={`/reqs/${id}`} className="text-sm text-muted">{req.title} /</Link>
         <h1>Evaluation criteria</h1>
-        <p className="mt-1 text-muted">{req.title} · {req.clients.name}. {hm} approves these before any candidate is submitted. They become your assessment at submission and {hm}'s scorecard at interview.</p>
+        <p className="mt-1 text-muted">{req.title} · {req.clients.name}. {hm} or a recruiter approves these before any candidate is submitted. They become your assessment at submission and {hm}'s scorecard at interview.</p>
       </div>
       {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-bad">{error}</p>}
 
@@ -50,7 +53,7 @@ export default async function CriteriaPage({ params, searchParams }: {
           <span className="chip">Version {cur.version}</span>
           <span className="chip">{STATUS[cur.status]}</span>
           {cur.source === 'ai' && <span className="chip">Drafted by Claude · reviewed by you</span>}
-          {cur.status === 'approved' && <span className="text-muted">Approved by {cur.approver?.name} on {fmt(cur.approved_at)}</span>}
+          {cur.status === 'approved' && <span className="text-muted">Approved by {approver} on {fmt(cur.approved_at)}{cur.approval_method && ` · ${APPROVAL_LABEL[cur.approval_method]}`}{cur.approval_note && ` · “${cur.approval_note}”`}</span>}
           {cur.status === 'pending_approval' && <span className="text-muted">Sent {fmt(cur.sent_at)}</span>}
         </div>
       )}
@@ -101,12 +104,24 @@ export default async function CriteriaPage({ params, searchParams }: {
         </div>
       )}
 
+      {cur && ['draft', 'pending_approval', 'changes_requested'].includes(cur.status) && criteria.length > 0 && (
+        <form action={approveCriteriaAsRecruiter.bind(null, id, cur.id)} className="card space-y-3 p-4">
+          <div><div className="font-medium">Approve these yourself</div>
+            <p className="text-sm text-muted">Use this when {hm} confirmed them live, or to keep the search moving. It is recorded as your approval, not {hm}&apos;s.{editable && ' Save any edits above first: this approves the last saved version.'}</p></div>
+          <div className="grid gap-3 md:grid-cols-[260px_1fr_auto]">
+            <select name="method" required defaultValue="" className="input"><option value="" disabled>How was it confirmed?</option>
+              {APPROVAL_METHODS.map((m) => <option key={m} value={m}>{APPROVAL_LABEL[m]}</option>)}</select>
+            <input name="note" placeholder="Note, e.g. confirmed on the intake call" className="input" />
+            <button className="btn-dark">Approve</button>
+          </div>
+        </form>
+      )}
       {cur?.status === 'pending_approval' && (
         <form action={resendCriteriaLink.bind(null, id)}><button className="btn">Resend link to {hm}</button></form>
       )}
       {cur?.status === 'approved' && (
         <form action={newVersion.bind(null, id, cur.id)}><button className="btn">Create a new version to edit</button>
-          <p className="mt-2 text-xs text-muted">Approved criteria are frozen so scorecards stay comparable. A new version needs {hm}'s approval again.</p></form>
+          <p className="mt-2 text-xs text-muted">Approved criteria are frozen so scorecards stay comparable. A new version needs approval again.</p></form>
       )}
       {cur && cur.status !== 'approved' && (
         <form action={generateCriteria.bind(null, id)}><button className="btn">Regenerate with Claude</button>

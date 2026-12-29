@@ -5,7 +5,8 @@ import { supabaseAdmin } from '@/lib/supabase/admin'
 import { hashToken } from '@/lib/links'
 import { applyRecommendation } from '@/lib/apply-decision'
 import { validateScorecard, type Criterion, type Scores } from '@/lib/criteria'
-import type { Recommendation } from '@/lib/decision'
+import { awaitsReview, type Recommendation } from '@/lib/decision'
+import { today } from '@/lib/dates'
 
 // Every action on this public page re-checks the token and that the record belongs to this contact.
 async function authorize(admin: any, token: string) {
@@ -19,22 +20,55 @@ export async function decide(fd: FormData) {
   const token = String(fd.get('token'))
   const submissionId = String(fd.get('submission_id'))
   const decision = String(fd.get('decision'))
-  if (!['interview', 'pass'].includes(decision)) throw new Error('Bad decision')
+  if (!['interview', 'pass', 'already_known'].includes(decision)) throw new Error('Bad decision')
 
   const admin = supabaseAdmin()
   const link = await authorize(admin, token)
 
   // The submission must belong to a req this contact manages
   const { data: sub } = await admin.from('submissions')
-    .select('id, agency_id, stage_index, reqs!inner(hiring_manager_id, workflow)')
+    .select('id, agency_id, stage_index, client_responded_at, reqs!inner(hiring_manager_id, workflow)')
     .eq('id', submissionId).eq('status', 'active').eq('reqs.hiring_manager_id', link.contact_id).maybeSingle()
   if (!sub) throw new Error('Not found')
+  const workflow = (sub.reqs as any).workflow
+  // Already answered (a second tab or a double click): keep the first answer
+  if (sub.client_responded_at || !awaitsReview(workflow, sub.stage_index)) { revalidatePath(`/f/${token}`); return }
 
-  await admin.from('feedback').insert({
+  const text = (k: string, max: number) => String(fd.get(k) || '').trim().slice(0, max) || null
+  const claimed = text('claimed_on', 10)
+  if (claimed && (!/^\d{4}-\d{2}-\d{2}$/.test(claimed) || Number.isNaN(Date.parse(claimed)) || claimed > today()))
+    redirect(`/f/${token}?error=${encodeURIComponent('Enter a date that is today or earlier.')}`)
+
+  // The database adds this to the permanent record. A pass moves nobody: it goes to the recruiter as feedback.
+  const { error } = await admin.from('feedback').insert({
     agency_id: link.agency_id, submission_id: sub.id, contact_id: link.contact_id, decision,
-    reason_code: decision === 'pass' ? String(fd.get('reason') || 'Other') : null,
+    reason_code: decision === 'pass' ? String(fd.get('reason') || 'Other').slice(0, 80) : null,
+    comment: text('comment', 1000),
+    claimed_on: decision === 'already_known' ? claimed : null,
+    claimed_source: decision === 'already_known' ? text('claimed_source', 120) : null,
   })
-  await applyRecommendation(admin, sub, (sub.reqs as any).workflow, decision === 'interview' ? 'advance' : 'pass')
+  if (error) throw new Error('Your answer could not be saved. Please try again.')
+  if (decision === 'interview') await applyRecommendation(admin, sub, workflow, 'advance')
+  revalidatePath(`/f/${token}`)
+}
+
+// Interest in an anonymous match. The hiring manager only ever holds the suggestion's id, never the candidate's.
+export async function respondToMatch(fd: FormData) {
+  const token = String(fd.get('token'))
+  const answer = String(fd.get('answer'))
+  if (!['interested', 'not_interested'].includes(answer)) throw new Error('Bad answer')
+  const admin = supabaseAdmin()
+  const link = await authorize(admin, token)
+  const { data: m } = await admin.from('match_suggestions')
+    .select('id, reqs!inner(hiring_manager_id, status), candidates!inner(open_to_match)')
+    .eq('id', String(fd.get('match_id'))).eq('status', 'shared').eq('reqs.hiring_manager_id', link.contact_id).eq('reqs.status', 'live')
+    .eq('candidates.open_to_match', true).maybeSingle()
+  if (!m) throw new Error('Not found')
+  const { error } = await admin.from('match_suggestions').update({
+    status: answer, responded_at: new Date().toISOString(), responded_by_contact_id: link.contact_id,
+    hm_note: String(fd.get('note') || '').trim().slice(0, 500) || null,
+  }).eq('id', m.id).eq('status', 'shared')
+  if (error) throw new Error('Your answer could not be saved. Please try again.')
   revalidatePath(`/f/${token}`)
 }
 
@@ -48,7 +82,7 @@ export async function approveCriteria(fd: FormData) {
   if (!set) throw new Error('Not found')
 
   const now = new Date().toISOString()
-  await admin.from('req_criteria_sets').update({ status: 'approved', approved_by_contact_id: link.contact_id, approved_at: now }).eq('id', set.id)
+  await admin.from('req_criteria_sets').update({ status: 'approved', approval_method: 'hiring_manager_link', approved_by_contact_id: link.contact_id, approved_at: now }).eq('id', set.id)
   // Record the human decision on the AI draft (audit trail)
   if (set.ai_audit_id)
     await admin.from('ai_audit_log').update({ human_decision: 'approved', decided_by_contact_id: link.contact_id, decided_at: now }).eq('id', set.ai_audit_id)

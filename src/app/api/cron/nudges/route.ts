@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { sendFeedbackLink } from '@/lib/nudge'
+import { logEvent } from '@/lib/record'
 import { nudgeDue } from '@/lib/nudge-rules'
 
 export async function GET(req: Request) {
@@ -8,7 +9,7 @@ export async function GET(req: Request) {
 
   const { data: subs } = await admin.from('submissions')
     .select('id, stage_index, stage_entered_at, nudge_count, candidates(full_name), reqs!inner(title, hiring_manager_id, workflow)')
-    .eq('status', 'active')
+    .eq('status', 'active').is('client_responded_at', null)     // never chase someone who has already answered
 
   const due = (subs ?? []).filter((s: any) =>
     s.reqs.hiring_manager_id &&
@@ -22,7 +23,8 @@ export async function GET(req: Request) {
   for (const [hm, list] of byHM) {
     try {
       const names = list.map((s) => s.candidates.full_name).join(', ')
-      await sendFeedbackLink(admin, hm, `Feedback needed: ${names}`, `Waiting on your feedback for: ${names}.`)
+      const { email } = await sendFeedbackLink(admin, hm, `Feedback needed: ${names}`, `Waiting on your feedback for: ${names}.`)
+      for (const s of list) await logEvent(s.id, 'client_reminded', { detail: { sent_to: email } })
       for (const s of list) {   // each submission moves up from its OWN count
         await admin.from('submissions').update({ nudge_count: s.nudge_count + 1, last_nudged_at: new Date().toISOString() }).eq('id', s.id)
       }

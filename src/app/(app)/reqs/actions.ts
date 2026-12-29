@@ -3,6 +3,11 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { supabaseServer } from '@/lib/supabase/server'
 import { closeSubmission } from '@/lib/close'
+import { clientLabel } from '@/lib/access'
+import { reviewStage } from '@/lib/decision'
+import { sendFeedbackLink } from '@/lib/nudge'
+import { logEvent } from '@/lib/record'
+import { failTo } from '@/lib/redirect-error'
 import { addDays } from '@/lib/dates'
 import { computeFee, invoiceDates } from '@/lib/fees'
 import { DEFAULT_STAGES } from '@/lib/workflow'
@@ -63,10 +68,49 @@ export async function advanceSubmission(submissionId: string) {
 export async function closeOne(submissionId: string) {
   const sb = await supabaseServer()
   const { data: s } = await sb.from('submissions')
-    .select('id, candidate_id, req_id, stage_index, candidates(full_name, first_name, preferred_name, email), reqs(title, clients(name))')
+    .select('id, candidate_id, req_id, stage_index, candidates(full_name, first_name, preferred_name, email), reqs(title, confidential, clients(name))')
     .eq('id', submissionId).single()
-  await closeSubmission(sb, s, s.reqs.title, s.reqs.clients.name)
+  await closeSubmission(sb, s, s.reqs.title, clientLabel(s.reqs))
   revalidatePath(`/reqs/${s.req_id}`)
+}
+
+// Emails the hiring manager about one submitted candidate. Used when the first email failed, and to ask them
+// to look again after they passed. Their earlier answer stays on the permanent record.
+export async function emailHiringManager(submissionId: string, reopen: boolean) {
+  const sb = await supabaseServer()
+  const { data: s } = await sb.from('submissions')
+    .select('id, req_id, stage_index, candidates(full_name), reqs(title, workflow, hiring_manager_id)').eq('id', submissionId).eq('status', 'active').single()
+  const page = `/reqs/${s.req_id}`
+  if (!s.reqs.hiring_manager_id) failTo(page, 'Add a hiring manager to this req first. Use Edit.')
+  let sent: { email: string } | null = null
+  try {
+    sent = await sendFeedbackLink(sb, s.reqs.hiring_manager_id, `${s.candidates.full_name} for ${s.reqs.title}`,
+      reopen ? `I'd like you to take another look at ${s.candidates.full_name} for ${s.reqs.title}.` : `I've submitted ${s.candidates.full_name} for ${s.reqs.title}. Your feedback takes about a minute.`)
+  } catch (e) { console.error(e) }
+  if (!sent) failTo(page, 'The email did not go out. Check that the hiring manager has an email address, then try again.')
+  const { data: { user } } = await sb.auth.getUser()
+  await logEvent(s.id, 'client_notified', { detail: { sent_to: sent.email }, userId: user?.id })
+  const review = reviewStage(s.reqs.workflow)
+  const change: Record<string, unknown> = { next_touch_at: null, next_touch_note: null }
+  if (reopen) change.client_responded_at = null
+  else if (s.stage_index < review) Object.assign(change, { stage_index: review, stage_name: s.reqs.workflow[review].name })
+  const { error } = await sb.from('submissions').update(change).eq('id', s.id)
+  if (error) failTo(page, error.message)
+  revalidatePath(page); revalidatePath('/today')
+}
+
+export async function addToReqTeam(reqId: string, fd: FormData) {
+  const sb = await supabaseServer()
+  const { error } = await sb.from('req_team').insert({ req_id: reqId, user_id: String(fd.get('user_id')) })
+  if (error && error.code !== '23505') failTo(`/reqs/${reqId}`, error.message)
+  revalidatePath(`/reqs/${reqId}`)
+}
+
+export async function removeFromReqTeam(reqId: string, userId: string) {
+  const sb = await supabaseServer()
+  const { error } = await sb.from('req_team').delete().eq('req_id', reqId).eq('user_id', userId)
+  if (error) failTo(`/reqs/${reqId}`, error.message)
+  revalidatePath(`/reqs/${reqId}`)
 }
 
 export async function recordPlacement(fd: FormData) {

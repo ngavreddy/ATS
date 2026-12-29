@@ -82,7 +82,7 @@ select is((select nudge_count from submissions where id = '50000000-0000-0000-00
   'changing stage resets the nudge counter');
 select is((select stage_entered_at from submissions where id = '50000000-0000-0000-0000-000000000004'), now(),
   'changing stage restarts the stage clock');
-select is((select count(*) from submission_events where submission_id = '50000000-0000-0000-0000-000000000004'), 1::bigint,
+select is((select count(*) from submission_events where submission_id = '50000000-0000-0000-0000-000000000004' and kind = 'stage'), 1::bigint,
   'a stage change writes one history event');
 
 select * from finish();

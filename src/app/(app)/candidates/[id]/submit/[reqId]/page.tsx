@@ -24,7 +24,7 @@ export default async function SubmitPage({ params, searchParams }: {
     return (
       <div className="max-w-xl space-y-3">
         <h1>Can't submit yet</h1>
-        <p className="text-muted">{!f.ok ? `${first} breaks a hard filter: ${f.reasons.join(', ')}.` : 'The hiring manager has not approved the criteria for this req yet.'}</p>
+        <p className="text-muted">{!f.ok ? `${first} breaks a hard filter: ${f.reasons.join(', ')}.` : 'The criteria for this req have not been approved yet.'}</p>
         <Link href={`/candidates/${id}`} className="btn">Back</Link>
       </div>
     )
@@ -37,7 +37,7 @@ export default async function SubmitPage({ params, searchParams }: {
       <div>
         <Link href={`/candidates/${id}`} className="text-sm text-muted">{c.full_name} /</Link>
         <h1>Submit {first}</h1>
-        <p className="mt-1 text-muted">{req.title} · {req.clients.name} · ${req.pay_min / 1000}–{req.pay_max / 1000}k. Rate {first} against the criteria your hiring manager approved (version {set.version}). Your ratings appear on their review page.</p>
+        <p className="mt-1 text-muted">{req.title} · {req.clients.name} · ${req.pay_min / 1000}–{req.pay_max / 1000}k. Rate {first} against the approved criteria (version {set.version}). Your ratings appear on their review page.</p>
       </div>
       {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-bad">{error}</p>}
       {prior?.[0] && <div className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">{req.clients.name} already knows {first}: introduced {fmt(prior[0].introduced_at)}. Covered by the non-circumvention term.</div>}
@@ -58,9 +58,9 @@ export default async function SubmitPage({ params, searchParams }: {
       ))}
 
       <div className="card space-y-3 p-4">
-        <label className="label">Your note to the hiring manager</label>
+        <label className="label">Your note to the hiring manager (they will see this)</label>
         <textarea name="note" rows={3} className="input" />
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="consent" /> {first} agreed to be submitted to this role (logged with date and time)</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="consent" /> {first} agreed to be submitted to this role (permanently logged with date and time)</label>
       </div>
       <button className="btn-dark">Submit to {req.clients.name}</button>
       <p className="text-xs text-muted">"Met" and "Partial" need evidence. "Unknown" is a valid answer when you haven't confirmed it yet, and the hiring manager will see it as unknown.</p>

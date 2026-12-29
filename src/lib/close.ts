@@ -3,14 +3,16 @@ import { sendEmail, esc } from './email'
 import { greetingName } from './names'
 
 export function dispositionMessage(stageIndex: number, first: string, client: string, title: string) {
+  const Client = client.charAt(0).toUpperCase() + client.slice(1)     // it starts a sentence
   if (stageIndex >= 2)
-    return `Hi ${first},\n\n${client} has moved forward with another candidate for the ${title} role. You made it to the later stages of a tough process, and I appreciated your time throughout.\n\nI'd like to keep you in mind for what's next and will reach out directly when something fits.`
+    return `Hi ${first},\n\n${Client} has moved forward with another candidate for the ${title} role. You made it to the later stages of a tough process, and I appreciated your time throughout.\n\nI'd like to keep you in mind for what's next and will reach out directly when something fits.`
   if (stageIndex === 1)
-    return `Hi ${first},\n\n${client} has moved forward with other candidates for the ${title} role after reviewing profiles. Thank you for your patience.\n\nI'll reach out when a role fits your criteria.`
+    return `Hi ${first},\n\n${Client} has moved forward with other candidates for the ${title} role after reviewing profiles. Thank you for your patience.\n\nI'll reach out when a role fits your criteria.`
   return `Hi ${first},\n\nThe ${title} role at ${client} has been filled before profiles were reviewed. I wanted you to hear that from me rather than wait.\n\nI'll reach out when something fits.`
 }
 
 // s: { id, candidate_id, stage_index, candidates: { full_name, email } }
+// client: use clientLabel(req), which leaves the company's name out on confidential searches
 export async function closeSubmission(sb: SupabaseClient, s: any, title: string, client: string) {
   const body = dispositionMessage(s.stage_index, greetingName(s.candidates), client, title)
   if (s.candidates.email) {

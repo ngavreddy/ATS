@@ -9,7 +9,7 @@ export default async function Status({ params }: { params: Promise<{ token: stri
   if (!c) return <p className="p-10">Not found.</p>
 
   const { data: subs } = await admin.from('submissions')
-    .select('id, stage_index, stage_name, status, outcome, disposition, reqs(title, pay_min, pay_max, workflow, clients(name))')
+    .select('id, stage_index, stage_name, status, outcome, disposition, reqs(title, pay_min, pay_max, workflow, confidential, clients(name))')
     .eq('candidate_id', c.id).order('created_at', { ascending: false })
 
   return (
@@ -20,7 +20,7 @@ export default async function Status({ params }: { params: Promise<{ token: stri
       {subs?.map((s: any) => (
         <div key={s.id} className={`card space-y-3 p-5 ${s.status === 'closed' ? 'opacity-70' : ''}`}>
           <div><div className="font-medium">{s.reqs.title}</div>
-            <div className="text-sm text-muted">{s.reqs.clients.name} · ${s.reqs.pay_min / 1000}–{s.reqs.pay_max / 1000}k</div></div>
+            <div className="text-sm text-muted">{s.reqs.confidential ? 'Confidential client' : s.reqs.clients.name} · ${s.reqs.pay_min / 1000}–{s.reqs.pay_max / 1000}k</div></div>
           {s.status === 'active' ? (
             <ol className="space-y-2 text-sm">
               {s.reqs.workflow.map((st: any, i: number) => (

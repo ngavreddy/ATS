@@ -49,7 +49,7 @@ export type CandidateRow = {
   address_line: string | null; city: string; state: string; postal_code: string | null
   current_title: string | null; current_employer: string | null; years_experience: number | null; headline: string | null
   skills: string[]; target_titles: string[]; dealbreakers: string[]
-  comp_floor: number | null; work_models: string[]; willing_to_relocate: boolean
+  comp_floor: number | null; work_models: string[]; willing_to_relocate: boolean; open_to_match: boolean
   notice_period: string | null; work_authorization: string | null; source: string | null; referred_by: string | null
 }
 
@@ -105,6 +105,7 @@ export function parseCandidate(v: FormValues): { data: CandidateRow | null; erro
       skills: parseList(t('skills')), target_titles: parseList(t('target_titles')), dealbreakers: parseList(t('dealbreakers')),
       comp_floor: floor, work_models: many(v.work_models).filter((m) => (WORK_MODELS as readonly string[]).includes(m)),
       willing_to_relocate: ['on', '1', 'true'].includes(t('willing_to_relocate')),
+      open_to_match: ['on', '1', 'true'].includes(t('open_to_match')),
       notice_period: orNull(notice), work_authorization: orNull(auth),
       source: orNull(source), referred_by: source === 'referral' ? orNull(t('referred_by')) : null,
     },

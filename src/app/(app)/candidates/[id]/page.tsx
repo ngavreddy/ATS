@@ -16,7 +16,7 @@ export default async function CandidatePage({ params, searchParams }: {
 
   const { data: c } = await sb.from('candidates').select('*').eq('id', id).single()
   const { data: subs } = await sb.from('submissions')
-    .select('id, stage_index, stage_name, status, outcome, introduced_at, reqs(id, title, client_id, workflow, clients(name))')
+    .select('id, stage_index, stage_name, status, outcome, introduced_at, client_response, reqs(id, title, client_id, workflow, clients(name))')
     .eq('candidate_id', id).order('created_at', { ascending: false })
   const { data: liveReqs } = await sb.from('reqs').select('id, title, client_id, pay_min, pay_max, work_model, clients(name)').eq('status', 'live')
 
@@ -49,7 +49,7 @@ export default async function CandidatePage({ params, searchParams }: {
             {c.email && <a className="chip" href={`mailto:${c.email}`}>{c.email}</a>}
             {c.phone && <a className="chip" href={`tel:${c.phone}`}>{c.phone}</a>}
             {c.linkedin_url && <a className="chip" href={c.linkedin_url} target="_blank" rel="noreferrer">LinkedIn</a>}
-            {c.open_to_match && <span className="chip">Open to be matched</span>}
+            {c.open_to_match && <span className="chip">Open to anonymous matching{c.open_to_match_at ? ` since ${fmt(c.open_to_match_at)}` : ''}</span>}
             <a className="chip" href={`/status/${c.status_token}`} target="_blank">Candidate status page</a>
           </div>
         </div>
@@ -61,7 +61,8 @@ export default async function CandidatePage({ params, searchParams }: {
             <Link key={s.id} href={`?scope=${s.id}`} className={`card block p-4 ${s.status === 'closed' ? 'opacity-60' : ''}`}>
               <div className="flex justify-between"><div>
                 <div className="font-medium">{s.reqs.title}</div><div className="text-sm text-muted">{s.reqs.clients.name}</div></div>
-                <span className="chip self-start">{s.status === 'closed' ? `Closed · ${s.outcome}` : s.stage_name}</span></div>
+                <span className="chip self-start">{s.client_response ? 'Hiring manager answered' : s.status === 'closed' ? `Closed · ${s.outcome}` : s.stage_name}</span></div>
+              {s.client_response && <p className="mt-2 text-sm"><span className="font-medium">Hiring manager feedback:</span> {s.client_response}</p>}
               <div className="mt-3 flex gap-1">
                 {s.reqs.workflow.map((st: any, i: number) => (
                   <div key={i} className="flex-1"><div className={`h-1 rounded ${i <= s.stage_index ? 'bg-ink' : 'bg-stone-200'}`} />

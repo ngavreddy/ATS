@@ -32,7 +32,7 @@ insert into candidates (id, agency_id, first_name, last_name, city, state) value
 select throws_ok(
   $$ insert into submissions (agency_id, candidate_id, req_id, stage_name, candidate_consent_at)
      values ('a0000000-0000-0000-0000-00000000000a','d0000000-0000-0000-0000-000000000001','e0000000-0000-0000-0000-000000000001','Submitted', now()) $$,
-  'P0001', 'The hiring manager must approve the req criteria before candidates can be submitted',
+  'P0001', 'The req criteria must be approved before candidates can be submitted',
   'cannot submit when the req has no criteria at all');
 
 insert into req_criteria_sets (id, agency_id, req_id, version, status, criteria) values

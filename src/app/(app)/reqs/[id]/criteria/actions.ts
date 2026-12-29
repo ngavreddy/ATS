@@ -92,6 +92,26 @@ export async function saveCriteria(reqId: string, setId: string, fd: FormData) {
   redirect(`/reqs/${reqId}/criteria`)
 }
 
+// The recruiter approves: confirmed live, confirmed by email, or approved internally to keep things moving.
+// The database records it under the recruiter's name and never as the hiring manager's.
+export async function approveCriteriaAsRecruiter(reqId: string, setId: string, fd: FormData) {
+  const sb = await supabaseServer()
+  const { data: set } = await sb.from('req_criteria_sets').select('criteria, status, ai_audit_id').eq('id', setId).eq('req_id', reqId).single()
+  if (!['draft', 'pending_approval', 'changes_requested'].includes(set?.status)) back(reqId, 'That version is no longer open for approval.')
+  const errors = validateCriteria(set.criteria)
+  if (errors.length) back(reqId, errors.join(' '))
+  const { error } = await sb.from('req_criteria_sets').update({
+    status: 'approved', approval_method: String(fd.get('method') || ''), approval_note: String(fd.get('note') || '').trim().slice(0, 500) || null,
+  }).eq('id', setId)
+  if (error) back(reqId, error.message)
+  if (set.ai_audit_id) {
+    const { data: { user } } = await sb.auth.getUser()
+    await sb.from('ai_audit_log').update({ human_decision: 'approved', decided_by: user?.id ?? null, decided_at: new Date().toISOString() }).eq('id', set.ai_audit_id)
+  }
+  revalidatePath('/today')
+  redirect(`/reqs/${reqId}/criteria`)
+}
+
 export async function resendCriteriaLink(reqId: string) {
   const sb = await supabaseServer()
   const { data: req } = await sb.from('reqs').select('title, hiring_manager_id').eq('id', reqId).single()

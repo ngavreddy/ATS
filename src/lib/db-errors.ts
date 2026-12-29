@@ -12,6 +12,7 @@ export function explainDbError(message: string | null | undefined): string {
   if (/msas_one_active/.test(m)) return 'This client already has an active contract. Use "Replace contract terms" instead.'
   if (/must belong to the same client/i.test(m)) return "That hiring manager doesn't belong to the selected client."
   if (/inactive/i.test(m) && /contact/i.test(m)) return 'That contact is inactive. Pick an active hiring manager.'
+  if (/submissions_(candidate|req)_id_fkey|submission_events_submission_id_fkey/.test(m)) return 'This has a submittal on record, so it cannot be deleted.'
   if (/duplicate key value/i.test(m)) return 'That already exists.'
   return m || 'Something went wrong.'
 }
