@@ -3,7 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin'
 
 const TABLES = ['agencies', 'members', 'clients', 'contacts', 'msas', 'workflow_templates', 'reqs', 'req_versions', 'req_criteria_sets', 'candidates',
   'submissions', 'submission_events', 'submission_assessments', 'scorecards', 'feedback', 'feedback_links', 'notes', 'placements', 'invoices',
-  'ai_audit_log', 'resume_uploads', 'client_notes', 'req_team', 'match_suggestions']
+  'ai_audit_log', 'resume_uploads', 'client_notes', 'req_team', 'match_suggestions', 'invitations']
 
 type Check = { title: string; ok: boolean; warn?: boolean; detail?: string; fix?: string; fixWhere?: string }
 

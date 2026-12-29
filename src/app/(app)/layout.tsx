@@ -2,7 +2,7 @@ import Link from 'next/link'
 
 const nav = [
   ['Today', '/today'], ['Reqs', '/reqs'], ['Candidates', '/candidates'],
-  ['Clients', '/clients'], ['Placements', '/placements'],
+  ['Clients', '/clients'], ['Placements', '/placements'], ['Team', '/team'],
 ]
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
