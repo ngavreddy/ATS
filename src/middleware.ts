@@ -20,7 +20,7 @@ export async function middleware(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   const p = req.nextUrl.pathname
   const isPublic =
-    p.startsWith('/login') || p.startsWith('/f/') || p.startsWith('/status/') || p.startsWith('/api/cron')
+    p.startsWith('/login') || p.startsWith('/f/') || p.startsWith('/status/') || p.startsWith('/join/') || p.startsWith('/api/cron')
   if (!user && !isPublic) return NextResponse.redirect(new URL('/login', req.url))
   return res
 }
