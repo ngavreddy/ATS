@@ -9,7 +9,7 @@ export type ReqRow = {
   title: string; location: string | null; work_model: string; placement_type: string
   pay_min: number | null; pay_max: number | null; bonus_note: string | null
   benefits: Benefits; benefits_other: string | null; benefits_summary: string | null
-  job_description: string | null; brief: string | null; must_haves: string[]; hiring_manager_id: string | null
+  job_description: string | null; brief: string | null; must_haves: string[]; hiring_manager_id: string | null; confidential: boolean
 }
 
 export function parseReqForm(v: FormValues, opts: { publish: boolean; isNew: boolean }): { data: ReqRow | null; errors: string[] } {
@@ -54,6 +54,7 @@ export function parseReqForm(v: FormValues, opts: { publish: boolean; isNew: boo
       job_description: t('job_description') || null, brief: t('brief') || null,
       must_haves: t('must_haves').split('\n').map((s) => s.trim()).filter(Boolean),
       hiring_manager_id: t('hiring_manager_id') || null,
+      confidential: ['on', '1', 'true'].includes(t('confidential')),
     },
   }
 }

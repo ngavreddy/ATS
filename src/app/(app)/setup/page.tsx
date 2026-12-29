@@ -3,7 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin'
 
 const TABLES = ['agencies', 'members', 'clients', 'contacts', 'msas', 'workflow_templates', 'reqs', 'req_versions', 'req_criteria_sets', 'candidates',
   'submissions', 'submission_events', 'submission_assessments', 'scorecards', 'feedback', 'feedback_links', 'notes', 'placements', 'invoices',
-  'ai_audit_log', 'resume_uploads', 'client_notes']
+  'ai_audit_log', 'resume_uploads', 'client_notes', 'req_team', 'match_suggestions']
 
 type Check = { title: string; ok: boolean; warn?: boolean; detail?: string; fix?: string; fixWhere?: string }
 
@@ -25,10 +25,18 @@ async function runChecks(): Promise<Check[]> {
 
   const search = await sb.rpc('search_candidates', { p_limit: 1 })
   out.push({
-    title: 'Latest update (candidate search, client contacts, benefits list)', ok: !search.error,
+    title: 'Update 2 (candidate search, client contacts, benefits list)', ok: !search.error,
     detail: search.error ? search.error.message : undefined,
     fixWhere: search.error ? 'Supabase → SQL Editor' : undefined,
     fix: search.error ? 'Run supabase/migrations/20260924000000_profiles_crm_benefits.sql (paste the whole file, then Run).' : undefined,
+  })
+
+  const records = await sb.rpc('agency_people')
+  out.push({
+    title: 'Update 3 (permanent submittal records, confidential reqs, anonymous matches)', ok: !records.error,
+    detail: records.error ? records.error.message : undefined,
+    fixWhere: records.error ? 'Supabase → SQL Editor' : undefined,
+    fix: records.error ? 'Run supabase/migrations/20261229000000_hm_view_records_access.sql (paste the whole file, then Run).' : undefined,
   })
 
   const agency = await sb.rpc('current_agency')

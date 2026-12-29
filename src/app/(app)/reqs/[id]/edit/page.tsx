@@ -24,7 +24,7 @@ export default async function EditReq({ params }: { params: Promise<{ id: string
       initial={{
         client_id: r.client_id, hiring_manager_id: s(r.hiring_manager_id), title: s(r.title), location: s(r.location), work_model: s(r.work_model),
         placement_type: s(r.placement_type), pay_min: s(r.pay_min), pay_max: s(r.pay_max), bonus_note: s(r.bonus_note), benefits_other: other,
-        job_description: s(r.job_description), brief: s(r.brief), must_haves: (r.must_haves ?? []).join('\n'),
+        job_description: s(r.job_description), brief: s(r.brief), must_haves: (r.must_haves ?? []).join('\n'), confidential: r.confidential ? 'on' : '',
       }}
     />
   )

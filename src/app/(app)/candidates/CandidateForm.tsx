@@ -76,6 +76,11 @@ export default function CandidateForm({ action, initial, candidateId, resume }: 
         <Field label="Dealbreakers" hint="Separated with commas." className="col-span-2 md:col-span-3"><input name="dealbreakers" defaultValue={d('dealbreakers')} placeholder="No relocation, no weekend on-call" className="input" /></Field>
       </Section>
 
+      <Section title="Anonymous matching">
+        <label className="col-span-full flex items-start gap-2 text-sm"><input type="checkbox" name="open_to_match" defaultChecked={['on', '1', 'true'].includes(d('open_to_match'))} className="mt-0.5" />
+          <span>They agreed to be shown anonymously to clients<span className="block text-xs text-muted">Hiring managers see a general title, experience range, state and skills. Never a name, employer, city or resume. Unticking this takes them off every client page straight away.</span></span></label>
+      </Section>
+
       <Section title="Source">
         <Field label="Source" className="md:col-span-3"><select name="source" defaultValue={d('source')} className="input"><option value="">Not set</option>{SOURCES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
         <Field label="Referred by" hint="Only used when the source is Referral." className="md:col-span-3"><input name="referred_by" defaultValue={d('referred_by')} className="input" /></Field>

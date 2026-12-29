@@ -64,6 +64,8 @@ export default function ReqForm({ action, clients, contacts, initial, benefits, 
         <Field label="Location"><input name="location" defaultValue={d('location')} placeholder="Chicago, IL" className="input" /></Field>
         <Field label="Work model"><select key={`wm${state.nonce}`} name="work_model" defaultValue={d('work_model') || 'onsite'} className="input">{WORK_MODEL_OPTIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
         <Field label="Placement type"><select key={`pt${state.nonce}`} name="placement_type" defaultValue={d('placement_type') || 'FTE'} className="input">{PLACEMENT_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+        <label key={`cf${state.nonce}`} className="col-span-2 flex items-start gap-2 text-sm"><input type="checkbox" name="confidential" defaultChecked={['on', '1', 'true'].includes(d('confidential'))} className="mt-0.5" />
+          <span>Confidential search<span className="block text-xs text-muted">Only you, agency owners and admins, and people you add on the req page can see it. Candidates see &ldquo;our client&rdquo; instead of the company name.</span></span></label>
       </div>
 
       <div className="card grid grid-cols-3 gap-4 border-red-200 p-6">
@@ -78,7 +80,7 @@ export default function ReqForm({ action, clients, contacts, initial, benefits, 
 
       <div className="card space-y-4 p-6">
         <h2 className="text-xs font-medium uppercase tracking-wide text-muted">Inputs for the evaluation criteria</h2>
-        <p className="text-sm text-muted">Claude turns these into a draft scorecard that your hiring manager approves before anyone can be submitted.</p>
+        <p className="text-sm text-muted">Claude turns these into a draft scorecard to approve before anyone can be submitted.</p>
         <Field label="Job description"><textarea name="job_description" rows={5} defaultValue={d('job_description')} className="input" /></Field>
         <Field label="Intake brief (notes or transcript from the req call)"><textarea name="brief" rows={5} defaultValue={d('brief')} className="input" /></Field>
         <Field label="Must-haves you already know (one per line, optional)"><textarea name="must_haves" rows={3} defaultValue={d('must_haves')} className="input" /></Field>

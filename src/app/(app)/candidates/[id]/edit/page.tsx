@@ -22,7 +22,7 @@ export default async function EditCandidate({ params }: { params: Promise<{ id: 
         email: s(c.email), phone: s(c.phone), linkedin_url: s(c.linkedin_url),
         address_line: s(c.address_line), city: s(c.city), state: s(c.state), postal_code: s(c.postal_code),
         current_title: s(c.current_title), current_employer: s(c.current_employer), years_experience: s(c.years_experience), skills: (c.skills ?? []).join(', '),
-        comp_floor: s(p.comp_floor), work_models: p.work_models ?? [], willing_to_relocate: c.willing_to_relocate ? 'on' : '',
+        comp_floor: s(p.comp_floor), work_models: p.work_models ?? [], willing_to_relocate: c.willing_to_relocate ? 'on' : '', open_to_match: c.open_to_match ? 'on' : '',
         notice_period: s(c.notice_period), work_authorization: s(c.work_authorization),
         target_titles: (c.target_titles ?? []).join(', '), dealbreakers: (p.dealbreakers ?? []).join(', '),
         source: s(c.source), referred_by: s(c.referred_by),

@@ -46,7 +46,7 @@ describe('parseCandidate: profile fields', () => {
       current_title: 'Senior Data Engineer', current_employer: 'Meridian Grocers', years_experience: 8,
       headline: 'Senior Data Engineer at Meridian Grocers · 8 yrs',
       skills: ['Spark', 'Python', 'SQL'], target_titles: ['Staff Data Engineer'], dealbreakers: ['no travel', 'No RTO'],
-      comp_floor: 185000, work_models: ['hybrid', 'remote'], willing_to_relocate: true, notice_period: '3-4w',
+      comp_floor: 185000, work_models: ['hybrid', 'remote'], willing_to_relocate: true, open_to_match: false, notice_period: '3-4w',
       work_authorization: 'no_sponsorship_needed', source: 'referral', referred_by: 'Jordan Kim',
     })
   })

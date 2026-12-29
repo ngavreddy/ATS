@@ -127,3 +127,10 @@ export function scorecardSummary(criteria: Criterion[], scores: Scores) {
     mustGaps: criteria.filter((c) => c.kind === 'must' && scores[c.id]?.level === 0).map((c) => c.name),
   }
 }
+
+// ── How a recruiter's approval was confirmed ─────────────
+export const APPROVAL_METHODS = ['live_call', 'email', 'internal'] as const
+export const APPROVAL_LABEL: Record<string, string> = {
+  hiring_manager_link: 'Approved by the hiring manager online', live_call: 'Confirmed live with the hiring manager',
+  email: 'Confirmed by email', internal: 'Approved internally, not yet confirmed by the hiring manager',
+}

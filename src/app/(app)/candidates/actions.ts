@@ -11,6 +11,8 @@ import { parseCandidate, prefsOf } from '@/lib/candidate'
 import { checkResumeFile, detectKind, extractResumeText, MIN_RESUME_TEXT, normalizeParsed, resumeWasEdited } from '@/lib/resume'
 import { readResume, RESUME_MODEL } from '@/lib/claude'
 import { sendFeedbackLink } from '@/lib/nudge'
+import { logEvent } from '@/lib/record'
+import { reviewStage } from '@/lib/decision'
 import { validateAssessment, type Criterion, type Ratings, type Status } from '@/lib/criteria'
 
 const MIME = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', txt: 'text/plain' }
@@ -141,7 +143,7 @@ export async function submitCandidate(fd: FormData) {
   if (!f.ok) back(`Breaks a hard filter: ${f.reasons.join(', ')}`)
 
   const { data: set } = await sb.from('req_criteria_sets').select('id, criteria').eq('req_id', rid).eq('status', 'approved').maybeSingle()
-  if (!set) back('The hiring manager has not approved the criteria yet.')
+  if (!set) back('The criteria for this req have not been approved yet.')
 
   const ratings: Ratings = {}
   for (const c of set.criteria as Criterion[]) {
@@ -151,11 +153,12 @@ export async function submitCandidate(fd: FormData) {
   const problems = validateAssessment(set.criteria, ratings)
   if (problems.length) back(problems.join(' '))
 
-  const now = new Date().toISOString()
+  const now = new Date().toISOString()     // the database replaces this with its own clock
   const first = req.workflow[0]
+  const note = String(fd.get('note') || '').trim()
   const { data: sub, error } = await sb.from('submissions').insert({
     candidate_id: cid, req_id: rid, stage_index: 0, stage_name: first.name,
-    candidate_consent_at: now, introduced_at: now, source: cand.source,
+    candidate_consent_at: now, source: cand.source, submittal_note: note || null,
     next_touch_at: new Date(Date.now() + 864e5).toISOString(),
     next_touch_note: `Tell ${greetingName(cand)} the submission went to ${req.clients.name}`,
   }).select('id').single()
@@ -163,14 +166,27 @@ export async function submitCandidate(fd: FormData) {
 
   await sb.from('submission_assessments').insert({ submission_id: sub.id, criteria_set_id: set.id, ratings })
 
-  const note = String(fd.get('note') || '').trim()
   if (note) await sb.from('notes').insert({ candidate_id: cid, submission_id: sub.id, kind: 'note', body: `Submittal note: ${note}` })
 
-  if (req.hiring_manager_id) {
+  // The submittal stands even if the email fails, but the recruiter is told and the record says which happened
+  const { data: { user } } = await sb.auth.getUser()
+  const flag = async (why: string) => {
+    await logEvent(sub.id, 'notify_failed', { detail: { reason: why }, userId: user?.id })
+    await sb.from('submissions').update({ next_touch_at: new Date().toISOString(), next_touch_note: `${why} Open the req and use "Email hiring manager".` }).eq('id', sub.id)
+  }
+  if (!req.hiring_manager_id) await flag('Nobody at the client was notified: this req has no hiring manager.')
+  else {
+    let sent: { email: string } | null = null
     try {
-      await sendFeedbackLink(sb, req.hiring_manager_id,
+      sent = await sendFeedbackLink(sb, req.hiring_manager_id,
         `${cand.full_name} for ${req.title}`, `I've submitted ${cand.full_name} for ${req.title}. Your feedback takes about a minute.`)
-    } catch (e) { console.error(e) } // submission stands even if email fails
+    } catch (e) { console.error(e) }
+    if (!sent) await flag('The email to the hiring manager did not go out.')
+    else {
+      await logEvent(sub.id, 'client_notified', { detail: { sent_to: sent.email }, userId: user?.id })
+      const review = reviewStage(req.workflow)
+      if (review > 0) await sb.from('submissions').update({ stage_index: review, stage_name: req.workflow[review].name }).eq('id', sub.id)
+    }
   }
   redirect(`/candidates/${cid}`)
 }
